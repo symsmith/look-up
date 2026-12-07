@@ -8,7 +8,7 @@ final class SystemActivityMonitor: ActivityDetecting {
         ActivityClassifier.pauseReason(
             assertions: PowerAssertionReader.current(),
             ownPID: ownPID,
-            microphoneInUse: AudioInputProbe.isInUse(excluding: ownPID),
+            microphoneUsers: AudioInputProbe.users(),
             cameraInUse: CameraProbe.isInUse()
         )
     }

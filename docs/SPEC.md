@@ -50,13 +50,13 @@ A macOS menu bar app that applies the 20-20-20 rule: every N minutes, cover all 
 Polled every tick (1 s). All public APIs, no permission prompts.
 
 - **In a call** (takes priority): any of
-  - another process is capturing audio input (`kAudioHardwarePropertyProcessObjectList` + `kAudioProcessPropertyIsRunningInput`, CoreAudio, macOS 14+), so music on AirPods does not count;
+  - another process is capturing audio input (`kAudioHardwarePropertyProcessObjectList` + `kAudioProcessPropertyIsRunningInput`, CoreAudio, macOS 14+), so music on AirPods does not count. The always-on speech listener `corespeechd` ("Hey Siri", dictation) is ignored;
   - a camera is running somewhere (`kCMIODevicePropertyDeviceIsRunningSomewhere`, CoreMediaIO);
   - a power assertion named like `WebRTC has active PeerConnections` (Chrome/Chromium during Google Meet and other WebRTC calls).
 - **Media playing**: a process other than Look Up holds a `PreventUserIdleDisplaySleep` / `NoDisplaySleepAssertion` power assertion (`IOPMCopyAssertionsByProcess`). Browsers (YouTube, Netflix), QuickTime, IINA, VLC take this assertion during video playback. Known keep-awake utilities are ignored (`caffeinate`, `Amphetamine`, `KeepingYouAwake`, `Lungo`, `Theine`).
 - Audio-only playback (music) does not pause breaks.
 
-Known limits: a call app that does not use mic/camera is not detected; a non-video app holding a display-sleep assertion pauses breaks; "Hey Siri"-style always-on mic usage may count as a call on some hardware.
+Known limits: a call app that does not use mic/camera is not detected; a non-video app holding a display-sleep assertion pauses breaks; another always-on mic listener than `corespeechd` counts as a call.
 
 ## Core interfaces (contract between tasks)
 
@@ -110,7 +110,7 @@ public struct PowerAssertion: Equatable, Sendable {
 
 public enum ActivityClassifier {
     public static func pauseReason(assertions: [PowerAssertion], ownPID: Int32,
-                                   microphoneInUse: Bool, cameraInUse: Bool) -> PauseReason?
+                                   microphoneUsers: [MicrophoneUser], cameraInUse: Bool) -> PauseReason?
 }
 
 public struct SettingsStore {

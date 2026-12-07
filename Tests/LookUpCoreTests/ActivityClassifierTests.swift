@@ -3,6 +3,7 @@ import Testing
 
 struct ActivityClassifierTests {
     private let ownPID: Int32 = 4242
+    private let zoom = MicrophoneUser(pid: 2001, processName: "zoom.us")
 
     private let systemBaseline = [
         PowerAssertion(pid: 351, processName: "powerd", type: "PreventUserIdleSystemSleep", name: "Powerd - Prevent sleep while display is on"),
@@ -14,19 +15,19 @@ struct ActivityClassifierTests {
 
     private func reason(
         _ assertions: [PowerAssertion],
-        microphoneInUse: Bool = false,
+        microphoneUsers: [MicrophoneUser] = [],
         cameraInUse: Bool = false
     ) -> PauseReason? {
         ActivityClassifier.pauseReason(
             assertions: systemBaseline + assertions,
             ownPID: ownPID,
-            microphoneInUse: microphoneInUse,
+            microphoneUsers: microphoneUsers,
             cameraInUse: cameraInUse
         )
     }
 
     @Test func emptyIsNil() {
-        #expect(ActivityClassifier.pauseReason(assertions: [], ownPID: ownPID, microphoneInUse: false, cameraInUse: false) == nil)
+        #expect(ActivityClassifier.pauseReason(assertions: [], ownPID: ownPID, microphoneUsers: [], cameraInUse: false) == nil)
     }
 
     @Test func idleSystemIsNil() {
@@ -91,7 +92,21 @@ struct ActivityClassifierTests {
     }
 
     @Test func microphoneIsInCall() {
-        #expect(reason([], microphoneInUse: true) == .inCall)
+        #expect(reason([], microphoneUsers: [zoom]) == .inCall)
+    }
+
+    @Test func ownMicrophoneUseIsIgnored() {
+        #expect(reason([], microphoneUsers: [MicrophoneUser(pid: ownPID, processName: "Look Up")]) == nil)
+    }
+
+    @Test(arguments: ["corespeechd", "CoreSpeechD"])
+    func alwaysOnSpeechListenerIsIgnored(processName: String) {
+        #expect(reason([], microphoneUsers: [MicrophoneUser(pid: 811, processName: processName)]) == nil)
+    }
+
+    @Test func speechListenerDoesNotMaskRealCall() {
+        let siri = MicrophoneUser(pid: 811, processName: "corespeechd")
+        #expect(reason([], microphoneUsers: [siri, zoom]) == .inCall)
     }
 
     @Test func cameraIsInCall() {
@@ -102,7 +117,7 @@ struct ActivityClassifierTests {
         let video = PowerAssertion(pid: 912, processName: "Google Chrome", type: "NoDisplaySleepAssertion", name: "Video Wake Lock")
         let call = PowerAssertion(pid: 912, processName: "Google Chrome", type: "NoIdleSleepAssertion", name: "WebRTC has active PeerConnections")
         #expect(reason([video, call]) == .inCall)
-        #expect(reason([video], microphoneInUse: true) == .inCall)
+        #expect(reason([video], microphoneUsers: [zoom]) == .inCall)
         #expect(reason([video], cameraInUse: true) == .inCall)
     }
 }

@@ -1,8 +1,11 @@
 import CoreAudio
+import LookUpCore
 
 enum AudioInputProbe {
-    static func isInUse(excluding ownPID: pid_t) -> Bool {
-        processes().contains { pid(of: $0) != ownPID && isRunningInput($0) }
+    static func users() -> [MicrophoneUser] {
+        processes().filter(isRunningInput).compactMap { process in
+            pid(of: process).map { MicrophoneUser(pid: $0, processName: ProcessName.of(pid: $0)) }
+        }
     }
 
     private static func processes() -> [AudioObjectID] {
